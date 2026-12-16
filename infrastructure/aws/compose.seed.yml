@@ -6,6 +6,7 @@ services:
       Storage__EnableAcceptanceSamples: "true"
       Portal__Origin: http://localhost:48380
       Portal__ProxyAddress: !reset null
+      Portal__EvaluatorAccessEnabled: "false"
       Mail__Transport: Smtp
       Smtp__Host: mailpit
       Smtp__Port: 1025

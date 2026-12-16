@@ -22,10 +22,12 @@ var evaluate = args is ["--evaluate-assistant"];
 var builder = WebApplication.CreateBuilder(migrate || seedAdmin || evaluate ? [] : args);
 builder.AddPortalIdentity(migrate || seedAdmin || evaluate);
 var proxyAddress = builder.Configuration["Portal:ProxyAddress"];
+IPAddress? trustedProxy = null;
 if (proxyAddress is not null)
 {
     if (!IPAddress.TryParse(proxyAddress, out var address))
         throw new InvalidOperationException("The portal proxy address must be an IP address.");
+    trustedProxy = address;
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -106,6 +108,12 @@ builder.WebHost.ConfigureKestrel(options =>
     options.Limits.MaxRequestBodySize = 64 * 1024;
 });
 var app = builder.Build();
+
+if (app.Configuration.GetValue<bool>("Portal:EvaluatorAccessEnabled"))
+{
+    app.UseMiddleware<EvaluatorAccess>(trustedProxy
+        ?? throw new InvalidOperationException("Evaluator access requires a trusted portal proxy."));
+}
 
 if (proxyAddress is not null)
     app.UseForwardedHeaders();

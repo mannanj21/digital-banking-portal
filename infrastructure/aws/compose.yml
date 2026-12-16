@@ -75,6 +75,7 @@ services:
       Profiles__DeduplicationKey: ${BANKING_PAN_HMAC_KEY:?Set the profile deduplication key}
       Portal__Origin: ${BANKING_PORTAL_ORIGIN:?Set the HTTPS origin}
       Portal__ProxyAddress: ${BANKING_PROXY_ADDRESS:-10.253.240.2}
+      Portal__EvaluatorAccessEnabled: "true"
       Mail__Transport: Ses
       Ses__Region: ap-south-1
       Ses__From: ${BANKING_SES_FROM:?Set the verified SES sender}
