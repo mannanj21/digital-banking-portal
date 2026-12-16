@@ -1,6 +1,20 @@
 # Restricted AWS demo deployment
 
-The deployment runbook calls for a single HTTPS origin for invited evaluators and zero out-of-pocket spending. The local release uses fictional data. AWS provisioning follows both the provider gate and account verification below.
+The application is deployed on one HTTPS origin in AWS Mumbai (`ap-south-1`) for invited evaluators. Both the hosted and local workspaces use fictional data.
+
+## Hosted demo
+
+The hosted workspace runs the SPA and API behind Nginx on EC2, with PostgreSQL and the worker services on a private container network. PostgreSQL and key material persist on encrypted EBS. Documents use private S3 quarantine and accepted buckets. Amazon SES delivers email to the approved sandbox inbox. The scheduled evaluation window ends **15 January 2027 at 11:00 p.m. IST**.
+
+| Hosted check | Result |
+| --- | --- |
+| HTTPS and access | Trusted HTTPS, certificate renewal rehearsal, and a single evaluator prompt across sign-in, navigation, and refresh. |
+| Roles and email | All four role sign-ins, staff MFA, AWS SES registration email, account verification, and subsequent sign-in passed. Other demo accounts use in-portal updates. |
+| Customer and review | Browser upload, clean and blocked scanning, private reviewer download, application decision, status history, and in-app update passed. |
+| Support and AI | Groq produced an editable draft and the agent sent a reviewed reply. An isolated AWS test simulated Groq quota failure and successfully called the free Gemini fallback. |
+| Recovery | API restart preserved data. A PostgreSQL backup restored into an isolated database, and the isolated outbox test passed retries and recovery. |
+
+The deployed address, evaluator credentials, role passwords, and staff authenticator keys are shared privately. If you received only the GitHub link, the [local walkthrough](11-Demo-Handoff.md) generates all four role logins and runs without cloud credentials. The deployed release line is maintained on `main`.
 
 ## Local release gate
 
@@ -14,7 +28,7 @@ The deployment runbook calls for a single HTTPS origin for invited evaluators an
 
 Use the [test commands](08-Testing-and-Evaluation.md#run-the-evaluation) and [evaluation reports](../evaluation/reports/README.md) for current evidence.
 
-The local production-shaped stack passed HTTPS and evaluator-gate checks, the ACME challenge path, SPA links, secure cookies, CSRF, and email verification with a local mail sink. The containers used about 2.0 GiB combined after startup. Two verified test accounts survived restart and restored into an isolated database. Hosted S3, SES, and scan-load sizing remain acceptance checks.
+The local production-shaped stack passed HTTPS, the access gate, the ACME challenge path, SPA links, secure cookies, CSRF, and email verification with a local mail sink. Its steady memory use was about 2.0 GiB after startup. The [hosted checks](#hosted-demo) record the separate AWS acceptance results.
 
 ## AWS account checkpoint
 

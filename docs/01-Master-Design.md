@@ -40,7 +40,7 @@ Exactly one role per user; lead is a staff-profile flag, not a separate role. St
 | Email | IEmailSender | Mailpit SMTP | SES subject to access |
 | Malware | IMalwareScanner | ClamAV | ClamAV |
 | PII | IPiiDetector | Regex + Presidio | Same |
-| LLM | ILlmClient | Groq primary and optional approved free Gemini fallback. Mock for offline tests. | Both live routes require hosted verification |
+| LLM | ILlmClient | Groq primary and optional approved free Gemini fallback. Mock for offline tests. | Hosted Groq and isolated live Gemini fallback verified. [Hosted evidence](09-Deployment.md#hosted-demo) |
 | Jobs | IJobDispatcher | DB outbox + BackgroundService | Same |
 | Identity | ASP.NET Identity | JWT + TOTP | Same |
 

@@ -2,6 +2,28 @@
 
 The [master guide](01-Master-Design.md#10-synthetic-seed-evaluation-and-demo) sets the acceptance thresholds. The [31 golden tickets](../evaluation/golden-tickets.json) cover application status, KYC, products, profile, complaints, technical issues, fraud, injection, planted PII, and a late-repayment question about an approved loan. Use `Evaluation__Ids=P04` to run that case by itself.
 
+## Build and test
+
+Use the .NET SDK in [`global.json`](../global.json), Node in [`.node-version`](../.node-version), and the npm version in [`frontend/package.json`](../frontend/package.json). Run from the repository root. In PowerShell, use `npm.cmd` if the script launcher is blocked.
+
+```sh
+dotnet restore BankingPortal.sln --locked-mode
+dotnet build BankingPortal.sln -c Release --no-restore
+dotnet test BankingPortal.sln -c Release --no-build
+dotnet format BankingPortal.sln --verify-no-changes --no-restore
+dotnet tool restore
+dotnet ef migrations has-pending-model-changes --project backend/src/Banking.Api --configuration Release --no-build
+npm ci --prefix frontend --ignore-scripts
+npm run lint --prefix frontend
+npm run build --prefix frontend
+npm test --prefix frontend
+npm audit --prefix frontend --audit-level=high
+```
+
+To start an empty local workspace, run `node infrastructure/local/create-env.mjs` and then `docker compose up -d --build --wait --wait-timeout 150`. The migration service runs before the API starts. The default ports are 8080 for the portal, 8025 for Mailpit, and 9000 for document storage. Set `BANKING_PORT`, `MAILPIT_PORT`, and `BANKING_STORAGE_PORT` in `.env` to change them. Run `node infrastructure/local/smoke.mjs http://localhost:8080` to check readiness and `docker compose down` to stop the workspace while preserving its volumes.
+
+For frontend hot reload, run `npm run dev --prefix frontend` alongside Compose. Set `BANKING_API_ORIGIN` if the API uses a custom port and `BANKING_STORAGE_CORS_ORIGIN=http://localhost:5173` when starting Compose to allow direct uploads from Vite. [Development OpenAPI](http://localhost:8080/openapi/v1.json) · [Guided accounts](11-Demo-Handoff.md#demo-accounts)
+
 ## Run the evaluation
 
 Run the live check in a fresh isolated Compose workspace configured for `Groq`. The script creates a free-form ticket, posts an edited agent reply and a customer follow-up, then checks that the provider returns an analysis and that the draft opens for review. Use the `banking-portal-phase8-…` prefix for the workspace. [Provider configuration](11-Demo-Handoff.md#switch-assistant-modes) · [Groq rate limits](https://console.groq.com/docs/rate-limits)

@@ -1,17 +1,29 @@
 # Guided banking walkthrough
 
-The guided demo gives you one account for each role and three applications at different stages. [Create a fresh demo](#create-a-fresh-guided-demo) after a new clone. [Restart an existing demo](#restart-the-existing-demo) to keep its current data. Run commands from the repository root in PowerShell with Docker Desktop running.
+The guided demo gives you one account for each role and three applications at different stages. Install Docker with Compose v2 and the Node.js version in [`.node-version`](../.node-version), then run commands from the repository root. [Create a fresh demo](#create-a-fresh-guided-demo) after cloning. [Restart an existing demo](#restart-the-existing-demo) to keep its data.
+
+## Create a fresh guided demo
+
+```sh
+node infrastructure/local/start-guided-demo.mjs
+```
+
+This starts the local portal, Mailpit, PostgreSQL, MinIO, ClamAV, and Presidio, then seeds the accounts and three applications. The offline assistant works without an AI key. The script uses ports 48380 for the portal, 48325 for the test inbox, and 48300 for document storage. Start Docker first and make sure those ports are available. [Banking portal](http://localhost:48380) · [Test email inbox](http://localhost:48325)
+
+The setup creates a different password for every account and stores all passwords and staff authenticator keys in the Git-ignored `.artifacts/demo/banking-portal-demo-evaluator-guided/accounts.json`. For staff sign-in, add the entry's `authenticator` key to an authenticator app as a time-based account. Use the resulting six-digit code after entering the password. The setup key itself is only used when adding the entry. A code works once, so wait for the next one if you have already used it.
 
 ## Restart the existing demo
 
-Use this block if you already seeded the `banking-portal-demo-local-guided` workspace. It starts live Groq mode with the saved accounts, applications and tickets. Use `Mock` on the provider line if you want to run without a live key.
+Run the same startup command again to reopen the evaluator workspace and preserve its data. To stop it, run `docker compose --project-name banking-portal-demo-evaluator-guided stop`.
+
+Use the following PowerShell block if you already seeded the older `banking-portal-demo-local-guided` workspace on port 48280 and want to keep using it. This starts without an AI key.
 
 ```powershell
 $env:BANKING_PORT = '48280'
 $env:MAILPIT_PORT = '48225'
 $env:BANKING_STORAGE_PORT = '48200'
 $env:BANKING_KYC_ACCEPTANCE_SAMPLES = 'true'
-$env:BANKING_ASSISTANT_PROVIDER = 'Groq'
+$env:BANKING_ASSISTANT_PROVIDER = 'Mock'
 $project = 'banking-portal-demo-local-guided'
 
 docker compose --project-name $project up -d --build --wait --wait-timeout 150
@@ -19,48 +31,29 @@ docker compose --project-name $project up -d --build --wait --wait-timeout 150
 
 The portal runs on port 48280 and the test email inbox runs on port 48225. Use separate browser profiles to switch between roles. Find passwords and staff authenticator setup keys in the Git-ignored `.artifacts/demo/banking-portal-demo-local-guided/accounts.json` file. [Banking portal](http://localhost:48280) · [Test email inbox](http://localhost:48225)
 
-## Create a fresh guided demo
+## Switch assistant modes
 
-The fresh demo uses its own database and ports. The seeder prepares the cases in Mock mode, which works without a provider key. After it succeeds, you can switch to live analysis.
+After seeding and adding your own provider configuration, use this PowerShell block for the evaluator workspace. Set the provider to `Groq` for live analysis or `Mock` for offline use. Compose recreates the API container and reuses the project's data. If you normally use the older workspace, use its project name and port settings from the previous section.
 
 ```powershell
-node infrastructure/local/create-env.mjs
-if ($LASTEXITCODE -ne 0) { throw 'Local configuration setup failed.' }
-
 $env:BANKING_PORT = '48380'
 $env:MAILPIT_PORT = '48325'
 $env:BANKING_STORAGE_PORT = '48300'
 $env:BANKING_KYC_ACCEPTANCE_SAMPLES = 'true'
-$env:BANKING_ASSISTANT_PROVIDER = 'Mock'
-$project = 'banking-portal-demo-fresh-guided'
-
-docker compose --project-name $project up -d --build --wait --wait-timeout 150
-if ($LASTEXITCODE -ne 0) { throw 'The guided demo did not start.' }
-
-node infrastructure/local/seed-demo.mjs $project http://localhost:48380 http://localhost:48325
-```
-
-The fresh demo uses port 48380 for the portal and port 48325 for the inbox. Its credentials are stored in `.artifacts/demo/banking-portal-demo-fresh-guided/accounts.json`. [Fresh banking portal](http://localhost:48380) · [Fresh test email inbox](http://localhost:48325)
-
-## Switch assistant modes
-
-Run this in the same PowerShell session as the startup block for your chosen project. Set the provider to `Groq` for live analysis, or use `Mock` for offline testing. Compose recreates the API container with the updated setting and reuses the project's data.
-
-```powershell
 $env:BANKING_ASSISTANT_PROVIDER = 'Groq'
-docker compose --project-name $project up -d --no-deps --wait api
+docker compose --project-name banking-portal-demo-evaluator-guided up -d --no-deps --wait api
 ```
 
 For Groq, use a free account and enable Zero Data Retention. Set `GROQ_API_KEY` and `GROQ_ZERO_DATA_RETENTION=true` in the ignored `.env`. To enable the Gemini fallback, add `GEMINI_API_KEY`, `GEMINI_ENABLED=true`, and `GEMINI_FREE_PROJECT=true` after verifying in AI Studio that the key belongs to a Free project with billing disabled. Use fictional details throughout. If neither provider can return usable analysis, the agent can still reply manually. [Assistant setup and testing](08-Testing-and-Evaluation.md#run-the-evaluation)
 
 ## Demo accounts
 
-| Role | Sign-in name (add `@demo.banking.test`) | First task |
+| Role | Sign-in email | First task |
 | --- | --- | --- |
-| Customer | customer-01 | Open My applications. The credit card needs a document correction, the fixed deposit has a recorded decision, and the savings application is a draft. |
-| Reviewer | reviewer-one | Open the assigned credit card in Review queue. Verify documents, request corrections and record the final decision. |
-| Support agent with senior permissions | agent-one | Claim a ticket by reference. Read Conversation, use Assistant to prepare a reply, and check the linked application in Case details. |
-| Administrator | admin | Invite staff, manage access and inspect the audit log. |
+| Customer | `customer-01@demo.banking.test` | Open **My applications**. The credit card needs a document correction, the fixed deposit has a recorded decision, and the savings application is a draft. |
+| Reviewer | `reviewer-one@demo.banking.test` | Open the assigned credit card in **Review queue**. Verify documents, request corrections and record the final decision. |
+| Support agent with senior permissions | `agent-one@demo.banking.test` | Claim a ticket by reference. Read **Conversation**, use **Assistant** to prepare a reply, and check the linked application in **Case details**. |
+| Administrator | `admin@demo.banking.test` | Invite staff, manage access and inspect the audit log. |
 
 ## Manage staff
 
@@ -87,7 +80,12 @@ try {
 
 ## Follow one application
 
-Open the credit card as the customer. Use **Get support for this application** to carry the application reference into a new ticket. Describe the issue in your own words using fictional details, or choose **Address proof and application review** to prefill a scenario. As the agent, claim the ticket, select **Assistant → Analyze ticket**, then open **Replies → Edit in reply composer**. The customer sees the reply after the agent sends it. [Complete application scenario](12-Assistant-Scenarios.md)
+1. As the customer, open the credit card marked **Information requested**. Choose **Get support for this application** and ask whether you need to replace the address proof, resubmit, or wait.
+2. As the agent, claim the ticket and select **Assistant → Analyze ticket**. Read the case brief and sentiment, review any suggested actions, and open a suggested reply in the composer. Edit and send it.
+3. As the customer, upload `address-replacement.pdf`, wait for **Scan passed**, and select **Resubmit application**. The status changes to **Under review**.
+4. As the reviewer, open the application, verify the replacement, and record the decision. As the customer, check the status history and **Updates**. Locally, Mailpit captures the corresponding decision email.
+
+For registration and profile setup, sign out of the customer workspace, create a new `.test` account, open its verification link in the inbox, and choose **Profile → Use training profile** after signing in. [More application and support scenarios](12-Assistant-Scenarios.md)
 
 ## Practice documents
 
@@ -102,6 +100,4 @@ Download the files below or select the same filename directly in the application
 
 ## Verification email
 
-Mailpit captures local verification, password reset, invitation and update emails. Use the inbox port from your startup block. Staff and customers who are already verified can sign in without opening it. Authenticated SMTP is implemented for verified senders and privately mapped test recipients. Hosted delivery verification remains open. [SMTP configuration and recipient controls](04-Security-Design.md#notifications-and-scheduled-processing)
-
-Stop the guided workspace with `docker compose --project-name $project stop`. This preserves its data. For development commands and automated tests, see the [README](../README.md).
+Mailpit captures local verification, password reset, invitation and update emails. Staff and customers who are already verified can sign in directly. The hosted demo uses Amazon SES and passed registration, email verification, and subsequent sign-in with an approved sandbox inbox. Other hosted demo accounts use in-portal updates. [AWS verification and delivery scope](09-Deployment.md#hosted-demo)
