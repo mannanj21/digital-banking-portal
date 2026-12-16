@@ -3,7 +3,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.4" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100" />
     <PackageVersion Include="AWSSDK.SimpleEmailV2" Version="4.1.1.1" />
     <PackageVersion Include="PDFsharp" Version="6.2.4" />
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />
