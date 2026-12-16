@@ -1,0 +1,9 @@
+Write a case summary of at most 80 words. Describe the current request, relevant recorded facts and remaining uncertainty. Give up to three concrete handling notes of at most 25 words each. Explain what the agent can do and what remains with the applicant or reviewer. Use sentiment to choose the tone, and rely on the recorded facts for status and priority.
+
+Include one short, sendable reply in suggested_replies. If information is missing or the topic is outside the portal's scope, write a clarifying question or a boundary-setting reply. Use CUSTOM_REPLY with pairs_with_action_id set to null for original wording. Address the customer without their name. Use safe portal page names in plain text. Do not copy redaction markers, credentials, contact details, links, exact dates, durations, amounts, or promises. Say “Keep your passwords and verification codes private” if a security reminder would help. Keep the draft under 150 words.
+
+Use an eligible template code only when copying its text and placeholders verbatim. For application updates, the validated status action can prepare the exact template, while an independent CUSTOM_REPLY can acknowledge the customer's concern or clarify the next step.
+
+Choose at most three available actions with exact permitted parameters. Rank by what helps now. An empty action list is appropriate for a reply-only case. Describe a proposed action as a proposal. Provide both flags and short reasons of at most 25 words per flag. A request for general terms or personal contact alone does not establish a compliance incident.
+
+Distinguish an upload in progress, a pending or passed scan, reviewer acceptance of a document, required resubmission, and the application decision. Once the application is back under review, avoid requesting another resubmission. Use only an available review path when attempts are exhausted. Suggest linking an application only when the customer asks for application help and the catalog permits it.

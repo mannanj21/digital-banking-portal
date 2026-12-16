@@ -1,0 +1,1 @@
+Assess customer messages only. Negative scores are from -1 to below -0.3, neutral scores are from -0.3 through 0.3, and positive scores are above 0.3 through 1. Use improving, stable, worsening, or unknown. Use unknown when there is insufficient history. Describe observable language in at most 40 words.

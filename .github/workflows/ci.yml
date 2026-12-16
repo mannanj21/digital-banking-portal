@@ -1,0 +1,132 @@
+name: Banking portal CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Scan Git history for secrets
+        run: |
+          docker run --rm --mount type=bind,src="$PWD",dst=/repo,readonly \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            ghcr.io/gitleaks/gitleaks:v8.30.0 git --redact /repo
+      - name: Build and test API
+        run: |
+          dotnet restore BankingPortal.sln --locked-mode
+          dotnet build BankingPortal.sln -c Release --no-restore
+          dotnet test BankingPortal.sln -c Release --no-build
+          dotnet format BankingPortal.sln --verify-no-changes --no-restore
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes --project backend/src/Banking.Api --configuration Release --no-build
+      - name: Build and test frontend
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npm run lint
+          npm run build
+          npm test
+          npm audit --audit-level=high
+      - name: Start the integrated portal and verify its health
+        env:
+          BANKING_KYC_ACCEPTANCE_SAMPLES: "true"
+        run: |
+          node infrastructure/local/create-env.mjs
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 120
+          node infrastructure/local/smoke.mjs http://localhost:8080
+          marker=phase1-synthetic-log-marker
+          curl --silent --show-error --output /dev/null "http://localhost:8080/api/v1/$marker?detail=$marker"
+          logs=$(docker compose logs --no-color --no-log-prefix api)
+          if [[ "$logs" == *"$marker"* || "$logs" != *'"Endpoint":"UnknownApiRoute"'* ]]; then
+            echo 'Structured request logging acceptance check failed' >&2
+            exit 1
+          fi
+          docker compose exec -T postgres sh -ec 'PGPASSWORD=$BANKING_RUNTIME_PASSWORD exec psql -h 127.0.0.1 -U banking_runtime -d banking_portal -X -v ON_ERROR_STOP=1' < infrastructure/local/check-runtime-permissions.sql
+          docker compose run --rm migrate
+          node infrastructure/local/smoke.mjs http://localhost:8080
+          docker compose stop postgres
+          node infrastructure/local/smoke.mjs http://localhost:8080 --expect-unavailable
+          docker compose up --wait --wait-timeout 120
+          node infrastructure/local/smoke.mjs http://localhost:8080
+          node infrastructure/local/customer-smoke.mjs
+          docker compose restart api
+          docker compose up --wait --wait-timeout 120
+          node infrastructure/local/application-smoke.mjs
+          docker compose restart api
+          docker compose up --wait --wait-timeout 120
+          node infrastructure/local/identity-smoke.mjs
+      - name: Verify the customer, reviewer and support journey in an isolated stack
+        env:
+          BANKING_PORT: "48080"
+          MAILPIT_PORT: "48025"
+          BANKING_STORAGE_PORT: "49000"
+          BANKING_ASSISTANT_PROVIDER: "Mock"
+        run: |
+          docker compose down
+          docker compose --project-name banking-portal-review-ci up --no-build --wait --wait-timeout 120
+          node infrastructure/local/reviewer-smoke.mjs http://localhost:48080 http://localhost:48025 banking-portal-review-ci
+      - name: Verify notification deadlines and SMTP recovery in an isolated stack
+        env:
+          BANKING_PORT: "48080"
+          MAILPIT_PORT: "48025"
+          BANKING_STORAGE_PORT: "49000"
+        run: |
+          docker compose --project-name banking-portal-review-ci down
+          docker compose --project-name banking-portal-phase6-ci up --no-build --wait --wait-timeout 120
+          node infrastructure/local/notification-smoke.mjs http://localhost:48080 http://localhost:48025 banking-portal-phase6-ci
+      - name: Verify support tickets, staff scopes and SLA in an isolated stack
+        env:
+          BANKING_PORT: "48080"
+          MAILPIT_PORT: "48025"
+          BANKING_STORAGE_PORT: "49000"
+        run: |
+          docker compose --project-name banking-portal-phase6-ci down
+          docker compose --project-name banking-portal-phase7-ci up --no-build --wait --wait-timeout 120
+          node infrastructure/local/ticket-smoke.mjs http://localhost:48080 http://localhost:48025 banking-portal-phase7-ci
+      - name: Verify offline assistant with Presidio and the deterministic provider
+        env:
+          BANKING_PORT: "48080"
+          MAILPIT_PORT: "48025"
+          BANKING_STORAGE_PORT: "49000"
+        run: |
+          docker compose --project-name banking-portal-phase7-ci down
+          docker compose --project-name banking-portal-phase8-ci up --no-build --wait --wait-timeout 120
+          node infrastructure/local/assistant-smoke.mjs http://localhost:48080 http://localhost:48025 banking-portal-phase8-ci
+      - name: Print service status
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose --project-name banking-portal-review-ci ps --all
+          docker compose --project-name banking-portal-phase6-ci ps --all
+          docker compose --project-name banking-portal-phase7-ci ps --all
+          docker compose --project-name banking-portal-phase8-ci ps --all
+      - name: Stop the local stack
+        if: always()
+        run: |
+          if [ -f .env ]; then
+            docker compose down
+            docker compose --project-name banking-portal-review-ci down
+            docker compose --project-name banking-portal-phase6-ci down
+            docker compose --project-name banking-portal-phase7-ci down
+            docker compose --project-name banking-portal-phase8-ci down
+          fi

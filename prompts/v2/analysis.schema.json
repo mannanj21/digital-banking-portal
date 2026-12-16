@@ -1,0 +1,220 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "summary",
+    "sentiment",
+    "handling_notes",
+    "suggested_replies",
+    "next_actions",
+    "flags"
+  ],
+  "properties": {
+    "summary": {
+      "type": "string"
+    },
+    "sentiment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "score",
+        "reason",
+        "trend"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "enum": [
+            "negative",
+            "neutral",
+            "positive"
+          ]
+        },
+        "score": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "trend": {
+          "type": "string",
+          "enum": [
+            "improving",
+            "stable",
+            "worsening",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "handling_notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "suggested_replies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "template_code",
+          "tone",
+          "text",
+          "pairs_with_action_id"
+        ],
+        "properties": {
+          "template_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "empathetic",
+              "concise",
+              "formal"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "pairs_with_action_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "next_actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action_id",
+          "rank",
+          "rationale",
+          "params"
+        ],
+        "properties": {
+          "action_id": {
+            "type": "string"
+          },
+          "rank": {
+            "type": "integer"
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {}
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "doc_type"
+                ],
+                "properties": {
+                  "doc_type": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason_code"
+                ],
+                "properties": {
+                  "reason_code": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "priority"
+                ],
+                "properties": {
+                  "priority": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "template_code"
+                ],
+                "properties": {
+                  "template_code": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "flags": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "escalation_recommended",
+        "compliance_risk"
+      ],
+      "properties": {
+        "escalation_recommended": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        },
+        "compliance_risk": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

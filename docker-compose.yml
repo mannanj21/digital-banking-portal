@@ -1,0 +1,150 @@
+name: banking-portal
+
+x-portal-image: &portal-image
+  image: banking-portal:local
+  build: .
+
+x-database-settings: &database-settings
+  Database__Host: postgres
+  Database__Name: banking_portal
+
+x-storage-image: &storage-image
+  image: banking-minio:local
+  build: ./infrastructure/local/storage
+
+services:
+  presidio:
+    image: ghcr.io/data-privacy-stack/presidio-analyzer:2.2.366@sha256:036d2f9b3c274fb36497383acef8f2d5aea528a014801c2c3040fb067990c79c
+  minio:
+    <<: *storage-image
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: banking-root
+      MINIO_BROWSER: "off"
+      MINIO_ROOT_PASSWORD: ${BANKING_STORAGE_ROOT_PASSWORD:?Generate local secrets as described in README.md}
+      MINIO_KMS_SECRET_KEY: ${BANKING_STORAGE_MASTER_KEY:?Generate local secrets as described in README.md}
+      MINIO_API_CORS_ALLOW_ORIGIN: ${BANKING_STORAGE_CORS_ORIGIN:-http://localhost:${BANKING_PORT:-8080}}
+    volumes:
+      - minio-data:/data
+    ports:
+      - "127.0.0.1:${BANKING_STORAGE_PORT:-9000}:9000"
+
+  storage-init:
+    <<: *storage-image
+    entrypoint: ["/bin/sh", "/setup/initialize.sh"]
+    environment:
+      STORAGE_ROOT_PASSWORD: ${BANKING_STORAGE_ROOT_PASSWORD:?Generate local secrets as described in README.md}
+      STORAGE_ACCESS_KEY: ${BANKING_STORAGE_ACCESS_KEY:?Generate local secrets as described in README.md}
+      STORAGE_SECRET_KEY: ${BANKING_STORAGE_SECRET_KEY:?Generate local secrets as described in README.md}
+    volumes:
+      - ./infrastructure/local/storage:/setup:ro
+    depends_on:
+      minio:
+        condition: service_started
+
+  clamav:
+    image: clamav/clamav:1.5.5
+    volumes:
+      - clamav-signatures:/var/lib/clamav
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+  postgres:
+    image: postgres:17.10-bookworm
+    environment:
+      POSTGRES_DB: banking_portal
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Generate local secrets as described in README.md}
+      BANKING_MIGRATOR_PASSWORD: ${BANKING_MIGRATOR_PASSWORD:?Generate local secrets as described in README.md}
+      BANKING_RUNTIME_PASSWORD: ${BANKING_RUNTIME_PASSWORD:?Generate local secrets as described in README.md}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infrastructure/local/configure-postgres.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d banking_portal"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *portal-image
+    command: ["--migrate"]
+    environment:
+      <<: *database-settings
+      Database__User: banking_migrator
+      Database__Password: ${BANKING_MIGRATOR_PASSWORD:?Generate local secrets as described in README.md}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *portal-image
+    environment:
+      <<: *database-settings
+      ASPNETCORE_ENVIRONMENT: Development
+      Database__User: banking_runtime
+      Database__Password: ${BANKING_RUNTIME_PASSWORD:?Generate local secrets as described in README.md}
+      Security__SigningKey: ${BANKING_SIGNING_KEY:?Generate local secrets as described in README.md}
+      Security__KeyDirectory: /portal-keys
+      Profiles__ActiveEncryptionKeyId: v1
+      Profiles__EncryptionKeys__v1: ${BANKING_PAN_ENCRYPTION_KEY:?Generate local secrets as described in README.md}
+      Profiles__DeduplicationKey: ${BANKING_PAN_HMAC_KEY:?Generate local secrets as described in README.md}
+      Portal__Origin: http://localhost:${BANKING_PORT:-8080}
+      Smtp__Host: ${BANKING_SMTP_HOST:-mailpit}
+      Smtp__Port: ${BANKING_SMTP_PORT:-1025}
+      Smtp__Tls: "${BANKING_SMTP_TLS:-false}"
+      Smtp__From: ${BANKING_SMTP_FROM:-security@banking.test}
+      Smtp__Username: ${BANKING_SMTP_USERNAME:-}
+      Smtp__Password: ${BANKING_SMTP_PASSWORD:-}
+      Smtp__Recipients: ${BANKING_SMTP_RECIPIENTS:-}
+      Storage__InternalEndpoint: http://minio:9000
+      Storage__PublicEndpoint: http://localhost:${BANKING_STORAGE_PORT:-9000}
+      Storage__AccessKey: ${BANKING_STORAGE_ACCESS_KEY:?Generate local secrets as described in README.md}
+      Storage__SecretKey: ${BANKING_STORAGE_SECRET_KEY:?Generate local secrets as described in README.md}
+      Storage__EnableAcceptanceSamples: ${BANKING_KYC_ACCEPTANCE_SAMPLES:-false}
+      ClamAv__Host: clamav
+      Assistant__PresidioEndpoint: http://presidio:3000/analyze
+      Assistant__Provider: ${BANKING_ASSISTANT_PROVIDER:-Mock}
+      OpenRouter__ApiKey: ${OPENROUTER_API_KEY:-}
+      OpenRouter__ModelId: ${OPENROUTER_MODEL_ID:-}
+      OpenRouter__Provider: ${OPENROUTER_PROVIDER:-}
+      OpenRouter__DailyRequests: ${OPENROUTER_DAILY_REQUESTS:-50}
+      Groq__ApiKey: ${GROQ_API_KEY:-}
+      Groq__ZeroDataRetention: ${GROQ_ZERO_DATA_RETENTION:-false}
+    volumes:
+      - portal-keys:/portal-keys
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+      clamav:
+        condition: service_started
+      presidio:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${BANKING_PORT:-8080}:8080"
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /api/v1/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          read -r protocol status reason <&3
+          [[ "$$status" == 200 ]]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+volumes:
+  postgres-data:
+  portal-keys:
+  minio-data:
+  clamav-signatures:

@@ -1,0 +1,1 @@
+Return only corrected JSON conforming to the original schema. Use the supplied rule codes to correct the envelope. Use only the original minimized and redacted context. You will not receive the invalid response.
