@@ -68,12 +68,15 @@ public sealed class GroqClientTests
         Assert.Equal(1, attempts);
     }
 
-    private static GroqClient Create(HttpClient http, bool dataControls = true) => new(http,
-        new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+    private static GroqClient Create(HttpClient http, bool dataControls = true)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Groq:ApiKey"] = "fixture-key",
             ["Groq:ZeroDataRetention"] = dataControls.ToString(),
-        }).Build(), new GroqBackoff(TimeProvider.System), NullLogger<GroqClient>.Instance);
+        }).Build();
+        return new(http, config, new LiveProviderBudget(config, TimeProvider.System), NullLogger<GroqClient>.Instance);
+    }
 
     private sealed class Handler(Func<HttpRequestMessage, Task<HttpResponseMessage>> send) : HttpMessageHandler
     {

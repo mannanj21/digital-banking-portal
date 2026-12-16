@@ -57,7 +57,7 @@ Manrope is self-hosted from Fontsource 5.3.2 with its [OFL notice](../frontend/p
 
 ## Freely written local tickets and submission guidance
 
-The owner approved live analysis of freely written subjects, public replies and follow-ups within the verified `.test` workspace with recorded training consent. This retired the exact approved-transcript requirement. Groq became the verified live demo path after OpenRouter free-route availability blocked later checks. Mock is the explicit offline choice. Older `Hybrid` settings select OpenRouter. No automatic provider fallback is configured. Redaction, assignment, freshness and human confirmation apply to every analysis. Agent ticket facts refresh every 30 seconds or on demand.
+The owner approved live analysis of freely written subjects, public replies and follow-ups within the verified `.test` workspace with recorded training consent. This retired the exact approved-transcript requirement. Groq became the verified live demo path after OpenRouter free-route availability blocked later checks. Mock is the explicit offline choice. Redaction, assignment, freshness and human confirmation apply to every analysis. Agent ticket facts refresh every 30 seconds or on demand.
 
 The support application read model includes every required document slot, retained attempt counts after removal, and safe submission blockers. Its checks reuse the product form validator, profile completeness and age rules, document readiness and correction baselines. General readiness templates apply to application-related status, KYC, technical and complaint tickets. Security tickets retain specialist handling. The read model provides guidance through the normal support APIs. Normal application submission and reviewer authorization continue to enforce their existing business rules.
 
@@ -68,3 +68,7 @@ Live prompt v10 accepts common protective phrasing and numbered steps while reta
 ## Repository preparation
 
 The clean restore flagged .NET advisories in ASP.NET Core Identity and the transitive cryptography package. The release pins the patched .NET 10.0.16 runtime and 10.0.405 SDK, updates the affected package graph, and keeps NuGet audit failures enabled. Git treats PDF fixtures as binary to preserve their exact bytes for upload validation. [Microsoft security release](https://github.com/dotnet/core/blob/main/release-notes/10.0/10.0.16/10.0.16.md)
+
+## Deployment provider decision
+
+The owner approved free Gemini as an explicit exception for this restricted fictional-data demo. Groq retains Zero Data Retention. Gemini uses the existing eligibility and redaction boundary and requires an operator-confirmed Free project with billing disabled. An eligible primary failure can make one fallback request within the analysis deadline. The active deployment configuration uses `Mock` or `Groq` with the optional Gemini fallback. OpenRouter remains in historical evaluation evidence. [Gemini free-tier data terms](https://aistudio.google.com/docs/terms#data-use-unpaid)

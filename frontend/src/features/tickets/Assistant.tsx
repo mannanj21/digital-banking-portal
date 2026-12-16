@@ -100,11 +100,10 @@ export function Assistant({ path, rowVersion, active, onDraft, onIntent, onChang
       action={<button type="button" className="secondary" onClick={refresh}>Try again</button>} />}
     {syntheticOnly && <p className="notice warning">Analysis is available for verified training accounts. Open Conversation to respond manually.</p>}
     {view?.status === 'UNAVAILABLE' && !syntheticOnly && <p className="notice warning" role="status">
-      {view.ruleCodes.some(code => code === 'OPENROUTER_QUOTA' || code === 'GROQ_QUOTA') ? `${view.provider} is rate-limited or has reached its free quota. You can continue with manual support.` :
+      {view.ruleCodes.some(code => code === 'GEMINI_KEY_MISSING' || code === 'GEMINI_AUTH' || code === 'GEMINI_FREE_PROJECT_REQUIRED' || code === 'GEMINI_REQUEST_REJECTED') ? 'The Gemini fallback needs configuration. You can continue with manual support.' :
         view.ruleCodes.includes('GROQ_DATA_CONTROLS') ? 'Groq requires Zero Data Retention for ticket analysis. You can continue with manual support.' :
         view.ruleCodes.some(code => code === 'GROQ_KEY_MISSING' || code === 'GROQ_AUTH') ? 'Groq credentials are missing or were rejected.' :
-        view.ruleCodes.some(code => code.startsWith('OPENROUTER_ROUTE') || code === 'OPENROUTER_NO_ELIGIBLE_ENDPOINT') ? 'The configured free OpenRouter route could not be verified or reached. You can continue with manual support.' :
-        view.ruleCodes.some(code => code === 'OPENROUTER_KEY_MISSING' || code === 'OPENROUTER_AUTH') ? 'OpenRouter credentials are missing or were rejected.' :
+        view.ruleCodes.some(code => code === 'GEMINI_QUOTA' || code === 'GROQ_QUOTA') ? 'The assistant has reached a free usage limit. You can continue with manual support.' :
         view.ruleCodes.includes('REDACTOR_UNAVAILABLE') ? 'The redaction service is unavailable. Try again shortly.' :
         active ? 'No analysis is available. You can still work on this ticket.' : 'This ticket is inactive.'}
     </p>}

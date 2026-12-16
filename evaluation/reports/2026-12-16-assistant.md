@@ -33,3 +33,9 @@ At this checkpoint, 165 backend tests and five frontend tests passed. The local 
 An affected existing ticket was analyzed again with Groq. Its original draft was filtered, and the validated status-update action supplied the same approved reply under **Replies** and **Actions**. The agent prepared it without sending. The targeted security case S02 returned a ready original draft containing protective wording about verification codes. The follow-up regression suite passed 175 backend tests and five frontend tests.
 
 These live checks establish provider integration and the checked scenarios. A complete 31-case Groq run and manually scored live reply and action relevance remain open.
+
+## Deployment provider checks
+
+The normal support ticket smoke test passed with Groq `openai/gpt-oss-20b` while Gemini fallback was enabled. It exercised role scope, redaction, the latest public follow-up, cache reuse, and editable draft preparation. The isolated API logged zero Gemini fallbacks.
+
+The opt-in Gemini harness simulated a Groq HTTP 429 and made one real request to `gemini-3.1-flash-lite` on the confirmed Free project. It received a summary and usable draft through the existing validator and verified the response model and reported token usage. Automated checks also covered malformed primary output, the three-call maximum, cancellation, missing eligibility, redaction failure and both providers unavailable. These checks cover the local routing and validation paths. Hosted verification and the complete live benchmark remain open.

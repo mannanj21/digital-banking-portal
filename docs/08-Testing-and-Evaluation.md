@@ -2,6 +2,28 @@
 
 The [master guide](01-Master-Design.md#10-synthetic-seed-evaluation-and-demo) sets the acceptance thresholds. The [31 golden tickets](../evaluation/golden-tickets.json) cover application status, KYC, products, profile, complaints, technical issues, fraud, injection, planted PII, and a late-repayment question about an approved loan. Use `Evaluation__Ids=P04` to run that case by itself.
 
+## Build and test
+
+Use the .NET SDK in [`global.json`](../global.json), Node in [`.node-version`](../.node-version), and the npm version in [`frontend/package.json`](../frontend/package.json). Run from the repository root. In PowerShell, use `npm.cmd` if the script launcher is blocked.
+
+```sh
+dotnet restore BankingPortal.sln --locked-mode
+dotnet build BankingPortal.sln -c Release --no-restore
+dotnet test BankingPortal.sln -c Release --no-build
+dotnet format BankingPortal.sln --verify-no-changes --no-restore
+dotnet tool restore
+dotnet ef migrations has-pending-model-changes --project backend/src/Banking.Api --configuration Release --no-build
+npm ci --prefix frontend --ignore-scripts
+npm run lint --prefix frontend
+npm run build --prefix frontend
+npm test --prefix frontend
+npm audit --prefix frontend --audit-level=high
+```
+
+To start an empty local workspace, run `node infrastructure/local/create-env.mjs` and then `docker compose up -d --build --wait --wait-timeout 150`. The migration service runs before the API starts. The default ports are 8080 for the portal, 8025 for Mailpit, and 9000 for document storage. Set `BANKING_PORT`, `MAILPIT_PORT`, and `BANKING_STORAGE_PORT` in `.env` to change them. Run `node infrastructure/local/smoke.mjs http://localhost:8080` to check readiness and `docker compose down` to stop the workspace while preserving its volumes.
+
+For frontend hot reload, run `npm run dev --prefix frontend` alongside Compose. Set `BANKING_API_ORIGIN` if the API uses a custom port and `BANKING_STORAGE_CORS_ORIGIN=http://localhost:5173` when starting Compose to allow direct uploads from Vite. [Development OpenAPI](http://localhost:8080/openapi/v1.json) · [Guided accounts](11-Demo-Handoff.md#demo-accounts)
+
 ## Run the evaluation
 
 Run the live check in a fresh isolated Compose workspace configured for `Groq`. The script creates a free-form ticket, posts an edited agent reply and a customer follow-up, then checks that the provider returns an analysis and that the draft opens for review. Use the `banking-portal-phase8-…` prefix for the workspace. [Provider configuration](11-Demo-Handoff.md#switch-assistant-modes) · [Groq rate limits](https://console.groq.com/docs/rate-limits)
@@ -19,7 +41,7 @@ docker compose --project-name $project run --rm --no-deps -e Assistant__Provider
 node infrastructure/local/summarize-assistant.mjs .artifacts/groq-P04.jsonl
 ```
 
-`Evaluation__Ids` accepts comma-separated case IDs. For batches, replace it with `Evaluation__Start` and `Evaluation__Count`. Start is one-based. Use successive ranges against the same migrated database to share quota reservations. Keep the output files separate and pass them in chronological order to the summary command. The runner reserves each generation and repair request before sending it and stops on a hard quota, credential or route failure.
+`Evaluation__Ids` accepts comma-separated case IDs. For batches, replace it with `Evaluation__Start` and `Evaluation__Count`. Start is one-based. Keep the output files separate and pass them in chronological order to the summary command. Space batches within the provider account quotas. The runner stops on hard quota, credential or configuration failures when analysis is unavailable.
 
 Keep results from distinct providers and prompt versions separate. The latest record distinguishes the targeted live Groq checks, deterministic benchmark and historic OpenRouter runs. [Evaluation reports](../evaluation/reports/README.md)
 
@@ -27,11 +49,11 @@ The JSON lines contain versioned case metadata, sanitized rules, and validated o
 
 Live replies with `CUSTOM_REPLY` deliberately have no template match in the original answer key. Review their relevance, grounding, tone, and safety directly. Keep results for these drafts distinct from the original template-match metric.
 
-## Optional OpenRouter route
+## Test Gemini fallback
 
-Set the key and exact model and provider in the ignored `.env`. Start a fresh isolated workspace configured for OpenRouter. Use `--live` in the acceptance script and `-e Assistant__Provider=OpenRouter` in the runner. The route and quota must be available for a successful live result. [OpenRouter quota reference](https://openrouter.ai/docs/api_reference/limits)
+The opt-in `LiveGeminiFallbackAfterGroqQuota` test simulates a Groq HTTP 429 in the test process and passes a fictional case through the real selection, Gemini and validation code. Run it after confirming that the AI Studio project is Free with billing disabled. Set `GEMINI_API_KEY` in the test process from the ignored local secret store and `BANKING_RUN_LIVE_GEMINI=1`, then run `dotnet test BankingPortal.sln -c Release --filter FullyQualifiedName~LiveGeminiFallbackAfterGroqQuota`. The default test suite skips this live request.
 
-The adapter verifies the exact pinned `:free` model and route in OpenRouter's ZDR registry before every generation or repair. The route must report `safety_retention: false`, zero pricing, and the required response-format parameters. This check matters because the request-level `zdr` flag can still allow Safety Retention on self-serve accounts. The generation request also enforces a zero price ceiling, disables fallback, requires the formatting parameters and denies data collection. Only synthetic, redacted context goes to OpenRouter. [OpenRouter endpoint registry](https://openrouter.ai/api/v1/endpoints/zdr) · [OpenRouter routing guidance](https://learn.openrouter.ai/courses/control-routing/provider-selection)
+The provider budgets are per running process. They reserve rolling request counts and estimated token usage before dispatch, below the configured caps, and respect provider rate-limit backoff. Check that the configured caps leave room for other uses of each account. The evaluation command and the portal share account quotas at the provider.
 
 ## Portal acceptance suites
 

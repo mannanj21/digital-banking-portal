@@ -1,14 +1,193 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Banking.Api.Modules.AiAssistant;
 using Banking.Api.Modules.Applications;
 using Banking.Api.Modules.Tickets;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace Banking.Api.Tests;
 
 public sealed class AssistantPolicyTests
 {
+    [Theory]
+    [InlineData(200, false, true, true, 1, 0)]
+    [InlineData(429, false, true, true, 1, 1)]
+    [InlineData(503, false, true, true, 1, 1)]
+    [InlineData(401, false, true, true, 1, 0)]
+    [InlineData(429, true, true, true, 0, 0)]
+    [InlineData(429, false, false, true, 0, 0)]
+    [InlineData(429, false, true, false, 0, 0)]
+    public async Task RoutesEligibleRequestsAndProtectsMaskedContext(int status, bool redactionFails,
+        bool approved, bool active, int groqCalls, int geminiCalls)
+    {
+        var providers = new List<string>();
+        var raw = Parse().ToJsonString();
+        using var groq = new HttpClient(new FixtureHandler((_, _) =>
+        {
+            providers.Add("Groq");
+            return Task.FromResult((HttpStatusCode)status == HttpStatusCode.OK
+                ? new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(JsonSerializer.Serialize(new
+                    {
+                        model = "openai/gpt-oss-20b",
+                        choices = new[] { new { finish_reason = "stop", message = new { content = raw } } },
+                    }))
+                }
+                : new HttpResponseMessage((HttpStatusCode)status));
+        }));
+        using var gemini = new HttpClient(new FixtureHandler(async (request, cancellation) =>
+        {
+            providers.Add("Gemini");
+            Assert.Equal("generativelanguage.googleapis.com", request.RequestUri!.Host);
+            Assert.Empty(request.RequestUri.Query);
+            Assert.Equal("gemini-key", Assert.Single(request.Headers.GetValues("x-goog-api-key")));
+            var payload = await request.Content!.ReadAsStringAsync(cancellation);
+            Assert.DoesNotContain("fake@banking.test", payload);
+            Assert.Contains("[EMAIL_1]", payload);
+            Assert.Contains("responseJsonSchema", payload);
+            return GeminiResponse(raw);
+        }));
+
+        var context = Context();
+        context = context with
+        {
+            Approved = approved,
+            Active = active,
+            Ticket = context.Ticket with { Messages = [new("Customer", "My example email is fake@banking.test.", context.Ticket.CreatedAt)] },
+        };
+        var generation = Routed(groq, gemini, new StubDetector(Fail: redactionFails), "gemini-key");
+        var (validation, response) = await generation.Run(context, default);
+        Assert.Equal(Enumerable.Repeat("Groq", groqCalls).Concat(Enumerable.Repeat("Gemini", geminiCalls)), providers);
+        if (geminiCalls > 0 || status == 200) Assert.NotNull(validation.Output);
+        if (geminiCalls > 0) Assert.Equal(GeminiClient.Model, response!.Model);
+        if (status == 401) Assert.Contains("GROQ_AUTH", validation.Rules);
+    }
+
+    [Fact]
+    public async Task FallbackFailureReportsBothOutcomesWithoutAnotherCall()
+    {
+        using var groq = new HttpClient(new FixtureHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests))));
+        var calls = 0;
+        using var gemini = new HttpClient(new FixtureHandler((_, _) =>
+        {
+            calls++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        }));
+        var (validation, response) = await Routed(groq, gemini, new StubDetector(), "gemini-key").Run(Context(), default);
+        Assert.Equal(1, calls);
+        Assert.Null(response);
+        Assert.Null(validation.Output);
+        Assert.Equal(["GROQ_QUOTA", "GEMINI_UNAVAILABLE"], validation.Rules);
+    }
+
+    [Fact]
+    public async Task CancellationNeverTriggersFallback()
+    {
+        using var canceled = new CancellationTokenSource();
+        using var groq = new HttpClient(new FixtureHandler((_, token) =>
+        {
+            canceled.Cancel();
+            return Task.FromCanceled<HttpResponseMessage>(token);
+        }));
+        using var gemini = new HttpClient(new FixtureHandler((_, _) => throw new InvalidOperationException("Unexpected fallback.")));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Routed(groq, gemini, new StubDetector(), "gemini-key").Run(Context(), canceled.Token));
+    }
+
+    [Fact]
+    public async Task UnusableOutputGetsOnePrimaryRepairAndOneFallback()
+    {
+        var primary = new StubProvider("malformed", "{}", Parse().ToJsonString());
+        var calls = 0;
+        using var http = new HttpClient(new FixtureHandler((_, _) =>
+        {
+            calls++;
+            return Task.FromResult(GeminiResponse(Parse().ToJsonString()));
+        }));
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Gemini:ApiKey"] = "gemini-key",
+            ["Gemini:FreeProject"] = "true",
+        }).Build();
+        var redactor = new AiRedactor(new StubDetector());
+        var fallback = new GeminiClient(http, config, new LiveProviderBudget(config, TimeProvider.System));
+        var generation = new AiGeneration(redactor, new AiPrompts(), new AiValidator(redactor), primary, TimeProvider.System, fallback);
+        var (validation, response) = await generation.Run(Context(), default);
+        Assert.Equal(2, primary.Requests.Count);
+        Assert.Equal(1, calls);
+        Assert.True(validation.RepairAttempted);
+        Assert.NotNull(validation.Output);
+        Assert.Equal("Gemini", response!.Provider);
+    }
+
+    [LiveGeminiFact]
+    public async Task LiveGeminiFallbackAfterGroqQuota()
+    {
+        var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+        Assert.False(string.IsNullOrWhiteSpace(key), "Set GEMINI_API_KEY in the test process environment.");
+        using var groq = new HttpClient(new FixtureHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests))));
+        using var gemini = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+        var context = Context();
+        context = context with
+        {
+            ModelDrafts = true,
+            Ticket = context.Ticket with
+            {
+                Subject = "Can support explain a late repayment?",
+                Messages = [new("Customer", "Thank you for helping with my application. Where can I find my loan's repayment terms?", context.Ticket.CreatedAt)],
+            },
+        };
+        var (validation, response) = await Routed(groq, gemini, new StubDetector(), key!).Run(context, default);
+        Assert.True(validation.Output?.Summary is not null, string.Join(", ", validation.Rules));
+        Assert.NotEmpty(validation.Output!.SuggestedReplies);
+        Assert.Equal(GeminiClient.Model, response!.Model);
+        Assert.True(response.InputTokens > 0);
+    }
+
+    private static AiGeneration Routed(HttpClient groq, HttpClient gemini, IPiiDetector detector, string geminiKey)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Groq:ApiKey"] = "groq-test-key",
+            ["Groq:ZeroDataRetention"] = "true",
+            ["Gemini:ApiKey"] = geminiKey,
+            ["Gemini:FreeProject"] = "true",
+        }).Build();
+        var budget = new LiveProviderBudget(config, TimeProvider.System);
+        var redactor = new AiRedactor(detector);
+        return new(redactor, new AiPrompts(), new AiValidator(redactor),
+            new GroqClient(groq, config, budget, NullLogger<GroqClient>.Instance), TimeProvider.System, new GeminiClient(gemini, config, budget));
+    }
+
+    private static HttpResponseMessage GeminiResponse(string raw) => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent(JsonSerializer.Serialize(new
+        {
+            modelVersion = GeminiClient.Model,
+            candidates = new[] { new { finishReason = "STOP", content = new { parts = new[] { new { text = raw } } } } },
+            usageMetadata = new { promptTokenCount = 2000, candidatesTokenCount = 300 },
+        })),
+    };
+
+    private sealed class FixtureHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            send(request, cancellationToken);
+    }
+
+    private sealed class LiveGeminiFactAttribute : FactAttribute
+    {
+        public LiveGeminiFactAttribute()
+        {
+            if (Environment.GetEnvironmentVariable("BANKING_RUN_LIVE_GEMINI") != "1")
+                Skip = "Live free-tier Gemini verification is explicitly enabled for an isolated local run.";
+        }
+    }
+
     [Fact]
     public async Task RedactsIndianPatternsAndConsistentKnownNamesAcrossFields()
     {

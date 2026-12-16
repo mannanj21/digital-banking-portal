@@ -99,6 +99,10 @@ export class PortalError extends Error {
 
 async function errorFrom(response: Response) {
   const problem: { code?: string; errors?: Record<string, string[]> } = await response.json().catch(() => ({}))
+  if (problem.code === 'EVALUATOR_ACCESS_REQUIRED') {
+    window.location.reload()
+    return new PortalError(response.status, 'Your evaluator session expired. Reopen the portal to continue.', problem.code)
+  }
   const fields = problem.errors && Object.values(problem.errors).flat().join(' ')
   return new PortalError(response.status, fields || problemMessages[problem.code ?? ''] ||
     (response.status === 401 ? 'Sign in to continue.' : 'The portal could not complete this request.'), problem.code)

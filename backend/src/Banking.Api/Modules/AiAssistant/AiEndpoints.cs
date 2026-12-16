@@ -16,13 +16,9 @@ internal static class AiEndpoints
         services.AddScoped<AssistantEvaluation>();
         services.AddScoped<AiRedactor>();
         services.AddSingleton<AiPrompts>();
-        services.AddScoped<IOpenRouterBudget, OpenRouterBudget>();
         services.AddSingleton<MockLlmClient>();
-        services.AddSingleton<GroqBackoff>();
-        services.AddHttpClient<GroqClient>(client => client.Timeout = TimeSpan.FromSeconds(30))
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
-            .RemoveAllLoggers();
-        services.AddHttpClient<OpenRouterClient>(client => client.Timeout = TimeSpan.FromSeconds(30))
+        services.AddSingleton<LiveProviderBudget>();
+        services.AddHttpClient<GroqClient>()
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
             .RemoveAllLoggers();
         switch (configuration["Assistant:Provider"] ?? "Mock")
@@ -30,12 +26,12 @@ internal static class AiEndpoints
             case "Mock":
                 services.AddSingleton<ILlmClient>(services => services.GetRequiredService<MockLlmClient>());
                 break;
-            case "OpenRouter":
-            case "Hybrid":
-                services.AddScoped<ILlmClient>(services => services.GetRequiredService<OpenRouterClient>());
-                break;
             case "Groq":
                 services.AddScoped<ILlmClient>(services => services.GetRequiredService<GroqClient>());
+                if (configuration.GetValue<bool>("Gemini:Enabled"))
+                    services.AddHttpClient<GeminiClient>()
+                        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                        .RemoveAllLoggers();
                 break;
             default:
                 throw new InvalidOperationException("Unsupported assistant provider.");

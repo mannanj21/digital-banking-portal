@@ -11,6 +11,15 @@
           "AWSSDK.Core": "[4.1.1.3, 5.0.0)"
         }
       },
+      "AWSSDK.SimpleEmailV2": {
+        "type": "Direct",
+        "requested": "[4.1.1.1, )",
+        "resolved": "4.1.1.1",
+        "contentHash": "l18F1B7glElzqU7zMts+s03amcsePm/NYWkxJJnT1u26gaY7MHrqZRc8GbQn3FMWFnnO+YJm28jT95OjQ4XuVQ==",
+        "dependencies": {
+          "AWSSDK.Core": "[4.1.1.3, 5.0.0)"
+        }
+      },
       "FluentValidation": {
         "type": "Direct",
         "requested": "[12.1.1, )",

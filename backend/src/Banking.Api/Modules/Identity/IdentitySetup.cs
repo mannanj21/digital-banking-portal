@@ -133,9 +133,20 @@ internal static class IdentitySetup
         services.AddScoped<IdentityWorkflows>();
         services.AddScoped<IAuditTrail, AuditTrail>();
         services.AddScoped<ISecurityMail, SecurityMail>();
-        services.AddSingleton<IEmailSender, SmtpEmailSender>();
         services.AddHostedService<AuditVerifier>();
-        if (config["Smtp:Host"] is not null)
+        var mailTransport = config["Mail:Transport"] ?? "Smtp";
+        switch (mailTransport)
+        {
+            case "Smtp":
+                services.AddSingleton<IEmailSender, SmtpEmailSender>();
+                break;
+            case "Ses":
+                SesEmailSender.AddSender(services, config);
+                break;
+            default:
+                throw new InvalidOperationException("Unsupported mail transport.");
+        }
+        if (mailTransport == "Ses" || config["Smtp:Host"] is not null)
         {
             services.AddHostedService<SecurityEmailDispatcher>();
         }

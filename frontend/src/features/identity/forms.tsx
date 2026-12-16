@@ -95,6 +95,7 @@ export function Register() {
         <label className="check-field"><input type="checkbox" name="consent" required />
           I agree to use test details in this training portal (policy version 1.0).
         </label>
+        <p className="muted">Support may send masked fictional case details to an external AI provider. Use test information only.</p>
       </Form>
       <Link to="/login">Already registered? Sign in</Link>
     </>}

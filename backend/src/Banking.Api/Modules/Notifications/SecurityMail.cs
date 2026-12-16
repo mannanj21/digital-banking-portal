@@ -110,6 +110,14 @@ internal sealed class SmtpEmailSender(IConfiguration configuration) : IEmailSend
     {
         if (string.Equals(host, "mailpit", StringComparison.OrdinalIgnoreCase)) return portalEmail;
         if (!tls) throw new InvalidOperationException("External email requires TLS.");
+        return VerifiedRecipient.For(portalEmail, mappings);
+    }
+}
+
+internal static class VerifiedRecipient
+{
+    public static string For(string portalEmail, string? mappings)
+    {
         var routes = JsonSerializer.Deserialize<Dictionary<string, string>>(string.IsNullOrWhiteSpace(mappings) ? "{}" : mappings);
         var destination = routes?.SingleOrDefault(pair => pair.Key.Equals(portalEmail, StringComparison.OrdinalIgnoreCase)).Value;
         if (!MailAddress.TryCreate(destination ?? "", out var mailbox) || mailbox.Address != destination ||
