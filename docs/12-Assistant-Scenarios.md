@@ -55,4 +55,4 @@ Record the provider badge, linked product, status, sentiment, top action, and an
 
 Compare your observations with the [recorded assistant evaluation](../evaluation/reports/2026-12-13-guided-mock.md). The report distinguishes results on these linked applications from the broader 30-ticket benchmark.
 
-For repeatable automated coverage of cases 4 and 5, run `node infrastructure/local/assistant-outliers-smoke.mjs <guided-project> <portal-origin>` on a disposable guided workspace. The suite creates and withdraws a new loan, uses normal application APIs and temporarily stops the test scanner. See the [outlier test results](../evaluation/reports/2026-12-14-outliers.md).
+For repeatable automated coverage of cases 4 and 5, seed a separate fresh guided workspace in Mock mode and run `node infrastructure/local/assistant-outliers-smoke.mjs <guided-project> <portal-origin>`. The guided suite leaves active tickets that can fill the customer's ticket quota, so give each suite its own workspace. The outlier suite creates and withdraws a new loan and temporarily stops the test scanner. [Outlier test results](../evaluation/reports/2026-12-14-outliers.md)
