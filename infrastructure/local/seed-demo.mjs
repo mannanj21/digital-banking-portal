@@ -6,10 +6,11 @@ import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { Client, totp, waitForMailLink } from './acceptance-client.mjs'
 
-const [project, origin, mailpit] = process.argv.slice(2)
+const [project, origin, mailpit, storage] = process.argv.slice(2)
 assert.match(project ?? '', /^banking-portal-demo-[a-z0-9-]+$/)
 assert.match(origin ?? '', /^http:\/\/localhost:\d+$/)
 assert.match(mailpit ?? '', /^http:\/\/localhost:\d+$/)
+assert.ok(storage === undefined || storage === '--mumbai-s3', 'Unsupported demo storage target')
 
 function compose(args, options = {}) {
   const result = spawnSync('docker', ['compose', '--project-name', project, ...args],
@@ -27,6 +28,10 @@ assert.equal(compose(['port', 'api', '8080']), `127.0.0.1:${new URL(origin).port
 assert.equal(compose(['port', 'mailpit', '8025']), `127.0.0.1:${new URL(mailpit).port}`)
 assert.equal(compose(['exec', '-T', 'api', 'printenv', 'Assistant__Provider']), 'Mock')
 assert.equal(compose(['exec', '-T', 'api', 'printenv', 'Storage__EnableAcceptanceSamples']), 'true')
+const hostedQuarantine = storage === '--mumbai-s3'
+  ? compose(['exec', '-T', 'api', 'printenv', 'Storage__QuarantineBucket'])
+  : null
+if (hostedQuarantine !== null) assert.match(hostedQuarantine, /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)
 const directory = join('.artifacts', 'demo', project)
 await mkdir(directory, { recursive: true, mode: 0o700 })
 const lockPath = join(directory, 'seed.lock')
@@ -159,8 +164,15 @@ async function attach(actor, path, documentType, file, prior, target) {
   const data = new FormData()
   for (const [name, value] of Object.entries(upload.fields)) data.append(name, value)
   data.append('file', new Blob([file.bytes], { type: file.contentType }), document.originalFilename)
-  assert.equal(new URL(upload.url).hostname, 'localhost')
-  assert.equal((await fetch(upload.url, { method: 'POST', body: data, headers: { Origin: origin },
+  const destination = new URL(upload.url)
+  if (hostedQuarantine === null) {
+    assert.equal(destination.hostname, 'localhost')
+  } else {
+    assert.equal(destination.origin, 'https://s3.ap-south-1.amazonaws.com')
+    assert.equal(destination.pathname.replace(/\/$/, ''), `/${hostedQuarantine}`)
+  }
+  assert.equal((await fetch(upload.url, { method: 'POST', body: data,
+    headers: hostedQuarantine === null ? { Origin: origin } : undefined,
     redirect: 'error', signal: AbortSignal.timeout(15_000) })).status, 204)
   await actor.post(`${path}/documents/${document.id}/complete`, 202, command(`complete:${document.id}`))
 }

@@ -41,7 +41,7 @@ export COMPOSE_PROJECT_NAME=banking-portal-demo-aws-guided
 export COMPOSE_ENV_FILES=/etc/banking-portal/portal.env
 export COMPOSE_FILE="$PWD/infrastructure/aws/compose.yml:$PWD/infrastructure/aws/compose.seed.yml"
 docker compose up -d --build --wait --wait-timeout 180 api mailpit
-node infrastructure/local/seed-demo.mjs "$COMPOSE_PROJECT_NAME" http://localhost:48380 http://localhost:48325
+node infrastructure/local/seed-demo.mjs "$COMPOSE_PROJECT_NAME" http://localhost:48380 http://localhost:48325 --mumbai-s3
 docker compose stop api mailpit
 export COMPOSE_FILE="$PWD/infrastructure/aws/compose.yml"
 docker compose up -d --remove-orphans --wait --wait-timeout 180
