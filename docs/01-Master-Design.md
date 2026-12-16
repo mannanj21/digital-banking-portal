@@ -40,7 +40,7 @@ Exactly one role per user; lead is a staff-profile flag, not a separate role. St
 | Email | IEmailSender | Mailpit SMTP | SES subject to access |
 | Malware | IMalwareScanner | ClamAV | ClamAV |
 | PII | IPiiDetector | Regex + Presidio | Same |
-| LLM | ILlmClient | Groq free pinned model or eligible free OpenRouter route. Mock for offline tests. | Free provider to be verified in deployment |
+| LLM | ILlmClient | Groq primary and optional approved free Gemini fallback. Mock for offline tests. | Both live routes require hosted verification |
 | Jobs | IJobDispatcher | DB outbox + BackgroundService | Same |
 | Identity | ASP.NET Identity | JWT + TOTP | Same |
 
@@ -326,7 +326,7 @@ Use idempotent BackgroundService, safe leases/transactions, restart recovery. SQ
 ## 8. AI assistant: complete pipeline contract
 
 ### 8.1 Provider and operating rules
-One structured generation request per analysis, plus at most one repair or retry. Live analysis uses an eligible free provider. The local demo has been verified with Groq's pinned `openai/gpt-oss-20b` under account Zero Data Retention. OpenRouter remains available with an explicitly pinned, zero-price route that meets the required retention and structured-output controls. Paid routing and automatic provider substitution are excluded. `ILlmClient` accepts a structured request and cancellation, with bounded time, token usage and quota. It returns provider and model metadata, transient raw output, and token usage. The starting temperature is 0.2 and output budget is 2,000 tokens. Use a JSON schema, validate independently, compare free candidates, and record model and prompt versions. Mock is a deliberate offline selection for tests and demos. The assistant has no tools, browsing, RAG, fine-tuning or autonomous execution. English is in scope. Multilingual support and Bedrock are future options. [Current provider settings](05-AI-Assistant.md#context-and-authorization)
+Live analysis uses the free Groq plan with pinned `openai/gpt-oss-20b` and account Zero Data Retention. The owner approved free Gemini Flash-Lite for masked fictional data in the restricted demo. Allow one primary completion, one optional recovery on the primary, and one fallback completion on eligible primary failure. Keep all calls within a single bounded analysis deadline. `ILlmClient` accepts a structured request and cancellation and returns provider and model metadata, transient raw output and token usage. The output budget is 2,000 tokens. Use a JSON schema, validate independently and record model and prompt versions. Mock is a deliberate offline selection for tests and demos. The assistant has no tools, browsing, RAG, fine-tuning or autonomous execution. English is in scope. Multilingual support and Bedrock are future options. [Current provider settings](05-AI-Assistant.md#context-and-authorization)
 
 ### 8.2 End-to-end flow
 1. Agent requests analysis on assigned ticket. Authorization, active ticket, synthetic provenance, quota, cooldown 30s, freshness/cache, single-flight checks. Recheck context before publication.

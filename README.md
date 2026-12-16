@@ -19,7 +19,7 @@ Open the [portal](http://localhost:8080) and the [local email inbox](http://loca
 
 For all four roles, use the [guided walkthrough](docs/11-Demo-Handoff.md#create-a-fresh-guided-demo). It creates accounts and example cases in a separate Compose project. From there, try the [five end-to-end assistant scenarios](docs/12-Assistant-Scenarios.md), including missing documents, correction and resubmission, exhausted attempts, and questions about approved loan terms.
 
-The default local provider is **Mock**, which runs without an API key. **Groq** is the verified live demo path. It uses a free account with `openai/gpt-oss-20b` and Zero Data Retention enabled. The [walkthrough](docs/11-Demo-Handoff.md#switch-assistant-modes) shows how to configure it through the ignored `.env` file. A pinned, eligible free OpenRouter route is also supported. If the selected provider is unavailable or reaches its quota, agents can continue in the normal reply composer.
+The default local provider is **Mock**, which runs without an API key. In live mode, **Groq** uses `openai/gpt-oss-20b` with Zero Data Retention. The optional **Gemini** fallback uses `gemini-3.1-flash-lite` on a Free project with billing disabled. Both paths are restricted to masked fictional demo data. If live analysis is unavailable, agents can continue in the normal reply composer. [Provider setup](docs/11-Demo-Handoff.md#switch-assistant-modes)
 
 Compose binds the portal, local inbox and direct upload endpoint to loopback. To change ports, set `BANKING_PORT`, `MAILPIT_PORT` and `BANKING_STORAGE_PORT` in `.env`. The first build may take several minutes while Docker builds MinIO and pulls ClamAV and Presidio. Keep `.env` with the database, Data Protection and storage volumes. The setup script can add missing settings without replacing existing values. To stop the default workspace and preserve its volumes, run `docker compose down`.
 
@@ -68,5 +68,6 @@ On an empty development database, [bootstrap the first administrator](docs/11-De
 | Run tests and interpret the results | [Testing and evaluation](docs/08-Testing-and-Evaluation.md) · [Evaluation reports](evaluation/reports/README.md) |
 | Review requirements, controls and technical decisions | [Master design](docs/01-Master-Design.md) · [Security design](docs/04-Security-Design.md) · [Decision log](docs/10-Decision-Log.md) |
 | Check progress and open acceptance gates | [Implementation plan](docs/07-Implementation-Plan.md) |
+| Prepare and verify the AWS demo | [Deployment checklist](docs/09-Deployment.md) |
 
 The release build passed 175 backend tests, five frontend tests, formatting, lint, and migration consistency. The local portal and targeted live Groq cases have also been verified. Full live-model evaluation, broader common and breached-password screening, hosted email verification and AWS deployment remain open. Free model quotas can interrupt live analysis.

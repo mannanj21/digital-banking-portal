@@ -94,6 +94,7 @@ internal sealed class AiContext(AssistantTicketSource tickets, ISupportApplicati
             provider.ProviderName,
             provider.ModelId,
             provider.RouteId,
+            GeminiFallback = provider.ProviderName == "Groq" && config.GetValue<bool>("Gemini:Enabled") ? GeminiClient.Model : null,
             PromptVersion,
             RedactionVersion = AiRedactor.Version,
             version,

@@ -1,3 +1,4 @@
+using System.Net;
 using Banking.Api.Foundation;
 using Banking.Api.Modules.AiAssistant;
 using Banking.Api.Modules.Applications;
@@ -8,6 +9,7 @@ using Banking.Api.Modules.Products;
 using Banking.Api.Modules.Profiles;
 using Banking.Api.Modules.Tickets;
 using Banking.Api.Persistence;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
@@ -19,6 +21,19 @@ var seedAdmin = args is ["--seed-admin"];
 var evaluate = args is ["--evaluate-assistant"];
 var builder = WebApplication.CreateBuilder(migrate || seedAdmin || evaluate ? [] : args);
 builder.AddPortalIdentity(migrate || seedAdmin || evaluate);
+var proxyAddress = builder.Configuration["Portal:ProxyAddress"];
+if (proxyAddress is not null)
+{
+    if (!IPAddress.TryParse(proxyAddress, out var address))
+        throw new InvalidOperationException("The portal proxy address must be an IP address.");
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        options.KnownProxies.Add(address);
+    });
+}
 
 builder.Host.UseSerilog((_, configuration) => configuration
     .Filter.ByIncludingOnly(logEvent => logEvent.Properties.TryGetValue("SourceContext", out var source)
@@ -91,6 +106,9 @@ builder.WebHost.ConfigureKestrel(options =>
     options.Limits.MaxRequestBodySize = 64 * 1024;
 });
 var app = builder.Build();
+
+if (proxyAddress is not null)
+    app.UseForwardedHeaders();
 
 if (migrate || seedAdmin || evaluate)
 {

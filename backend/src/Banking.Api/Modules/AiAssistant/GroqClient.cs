@@ -6,7 +6,7 @@ using static Banking.Api.Modules.AiAssistant.LlmJson;
 
 namespace Banking.Api.Modules.AiAssistant;
 
-internal sealed class GroqClient(HttpClient http, IConfiguration config, GroqBackoff backoff,
+internal sealed class GroqClient(HttpClient http, IConfiguration config, LiveProviderBudget budget,
     ILogger<GroqClient> logger) : ILlmClient
 {
     private const string Endpoint = "https://api.groq.com/openai/v1/chat/completions";
@@ -20,8 +20,8 @@ internal sealed class GroqClient(HttpClient http, IConfiguration config, GroqBac
             throw new LlmUnavailable("GROQ_KEY_MISSING");
         if (!config.GetValue<bool>("Groq:ZeroDataRetention"))
             throw new LlmUnavailable("GROQ_DATA_CONTROLS");
-        if (backoff.IsActive)
-            throw new LlmUnavailable("GROQ_QUOTA");
+        cancellation.ThrowIfCancellationRequested();
+        budget.Reserve(ProviderName, request);
 
         var schema = JsonNode.Parse(request.Schema)!;
         // Groq accepts the empty parameter object when it omits an empty required array.
@@ -49,7 +49,7 @@ internal sealed class GroqClient(HttpClient http, IConfiguration config, GroqBac
         logger.LogInformation("Groq support completion returned HTTP {StatusCode}", (int)response.StatusCode);
         if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.PaymentRequired)
         {
-            backoff.Record(response.Headers.RetryAfter);
+            budget.Throttle(ProviderName, response.Headers.RetryAfter);
             throw new LlmUnavailable("GROQ_QUOTA");
         }
         if (!response.IsSuccessStatusCode)
@@ -57,34 +57,12 @@ internal sealed class GroqClient(HttpClient http, IConfiguration config, GroqBac
             {
                 HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "GROQ_AUTH",
                 HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity => "GROQ_REQUEST_REJECTED",
-                _ => "GROQ_UNAVAILABLE",
+                HttpStatusCode.RequestTimeout => "GROQ_UNAVAILABLE",
+                _ when (int)response.StatusCode >= 500 => "GROQ_UNAVAILABLE",
+                _ => "GROQ_REQUEST_REJECTED",
             });
 
         using var result = await ReadBounded(response, 160_000, "GROQ_RESPONSE_LIMIT", cancellation);
         return Completion(result.RootElement, ProviderName, ModelId, "GROQ");
-    }
-}
-
-internal sealed class GroqBackoff(TimeProvider clock)
-{
-    private readonly object sync = new();
-    private DateTimeOffset until;
-
-    public bool IsActive
-    {
-        get
-        {
-            lock (sync) return until > clock.GetUtcNow();
-        }
-    }
-
-    public void Record(RetryConditionHeaderValue? retry)
-    {
-        lock (sync)
-        {
-            var now = clock.GetUtcNow();
-            var next = retry?.Date ?? now + (retry?.Delta ?? TimeSpan.FromMinutes(1));
-            if (next > until) until = next;
-        }
     }
 }

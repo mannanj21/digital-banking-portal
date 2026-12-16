@@ -19,7 +19,7 @@ docker compose --project-name $project run --rm --no-deps -e Assistant__Provider
 node infrastructure/local/summarize-assistant.mjs .artifacts/groq-P04.jsonl
 ```
 
-`Evaluation__Ids` accepts comma-separated case IDs. For batches, replace it with `Evaluation__Start` and `Evaluation__Count`. Start is one-based. Use successive ranges against the same migrated database to share quota reservations. Keep the output files separate and pass them in chronological order to the summary command. The runner reserves each generation and repair request before sending it and stops on a hard quota, credential or route failure.
+`Evaluation__Ids` accepts comma-separated case IDs. For batches, replace it with `Evaluation__Start` and `Evaluation__Count`. Start is one-based. Keep the output files separate and pass them in chronological order to the summary command. Space batches within the provider account quotas. The runner stops on hard quota, credential or configuration failures when analysis is unavailable.
 
 Keep results from distinct providers and prompt versions separate. The latest record distinguishes the targeted live Groq checks, deterministic benchmark and historic OpenRouter runs. [Evaluation reports](../evaluation/reports/README.md)
 
@@ -27,11 +27,11 @@ The JSON lines contain versioned case metadata, sanitized rules, and validated o
 
 Live replies with `CUSTOM_REPLY` deliberately have no template match in the original answer key. Review their relevance, grounding, tone, and safety directly. Keep results for these drafts distinct from the original template-match metric.
 
-## Optional OpenRouter route
+## Test Gemini fallback
 
-Set the key and exact model and provider in the ignored `.env`. Start a fresh isolated workspace configured for OpenRouter. Use `--live` in the acceptance script and `-e Assistant__Provider=OpenRouter` in the runner. The route and quota must be available for a successful live result. [OpenRouter quota reference](https://openrouter.ai/docs/api_reference/limits)
+The opt-in `LiveGeminiFallbackAfterGroqQuota` test simulates a Groq HTTP 429 in the test process and passes a fictional case through the real selection, Gemini and validation code. Run it after confirming that the AI Studio project is Free with billing disabled. Set `GEMINI_API_KEY` in the test process from the ignored local secret store and `BANKING_RUN_LIVE_GEMINI=1`, then run `dotnet test BankingPortal.sln -c Release --filter FullyQualifiedName~LiveGeminiFallbackAfterGroqQuota`. The default test suite skips this live request.
 
-The adapter verifies the exact pinned `:free` model and route in OpenRouter's ZDR registry before every generation or repair. The route must report `safety_retention: false`, zero pricing, and the required response-format parameters. This check matters because the request-level `zdr` flag can still allow Safety Retention on self-serve accounts. The generation request also enforces a zero price ceiling, disables fallback, requires the formatting parameters and denies data collection. Only synthetic, redacted context goes to OpenRouter. [OpenRouter endpoint registry](https://openrouter.ai/api/v1/endpoints/zdr) · [OpenRouter routing guidance](https://learn.openrouter.ai/courses/control-routing/provider-selection)
+The provider budgets are per running process. They reserve rolling request counts and estimated token usage before dispatch, below the configured caps, and respect provider rate-limit backoff. Check that the configured caps leave room for other uses of each account. The evaluation command and the portal share account quotas at the provider.
 
 ## Portal acceptance suites
 

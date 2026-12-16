@@ -1,0 +1,20 @@
+# Temporary loopback-only bootstrap. Use the same Docker project as the final stack.
+services:
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Storage__EnableAcceptanceSamples: "true"
+      Portal__Origin: http://localhost:48380
+      Portal__ProxyAddress: !reset null
+      Mail__Transport: Smtp
+      Smtp__Host: mailpit
+      Smtp__Port: 1025
+      Smtp__Tls: "false"
+      Assistant__Provider: Mock
+    ports:
+      - "127.0.0.1:48380:8080"
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:48325:8025"

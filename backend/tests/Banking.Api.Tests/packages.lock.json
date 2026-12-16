@@ -682,6 +682,7 @@
         "type": "Project",
         "dependencies": {
           "AWSSDK.S3": "[4.1.4, )",
+          "AWSSDK.SimpleEmailV2": "[4.1.1.1, )",
           "FluentValidation": "[12.1.1, )",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.15, )",
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[10.0.16, )",
@@ -701,6 +702,15 @@
         "requested": "[4.1.4, )",
         "resolved": "4.1.4",
         "contentHash": "oV8t57o+Mi2qDdrPIwSjIxQO8xH4V4ltq2bNnwexka/xgi3o+JSxoSjb3uUIANoX2vQo7cE6kzUW0r/E3i00cA==",
+        "dependencies": {
+          "AWSSDK.Core": "[4.1.1.3, 5.0.0)"
+        }
+      },
+      "AWSSDK.SimpleEmailV2": {
+        "type": "CentralTransitive",
+        "requested": "[4.1.1.1, )",
+        "resolved": "4.1.1.1",
+        "contentHash": "l18F1B7glElzqU7zMts+s03amcsePm/NYWkxJJnT1u26gaY7MHrqZRc8GbQn3FMWFnnO+YJm28jT95OjQ4XuVQ==",
         "dependencies": {
           "AWSSDK.Core": "[4.1.1.3, 5.0.0)"
         }

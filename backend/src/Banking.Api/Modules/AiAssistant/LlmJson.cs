@@ -31,7 +31,7 @@ internal static class LlmJson
     internal static string? Text(JsonElement value, string key) => value.ValueKind == JsonValueKind.Object &&
         value.TryGetProperty(key, out var property) && property.ValueKind == JsonValueKind.String ? property.GetString() : null;
 
-    private static int? Integer(JsonElement value, string key) => value.ValueKind == JsonValueKind.Object &&
+    internal static int? Integer(JsonElement value, string key) => value.ValueKind == JsonValueKind.Object &&
         value.TryGetProperty(key, out var property) && property.ValueKind == JsonValueKind.Number && property.TryGetInt32(out var number) && number >= 0 ? number : null;
 
     internal static async Task<JsonDocument> ReadBounded(HttpResponseMessage response, int max, string errorCode, CancellationToken cancellation)

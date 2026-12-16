@@ -122,6 +122,7 @@ internal sealed class AiWorkflows(PortalDbContext db, AiContext contexts, AiGene
             var latest = await db.AiAnalyses.AsNoTracking().SingleAsync(row => row.Id == job.Id, cancellation);
             if (latest.Status != "RUNNING") return Error(409, "ASSISTANT_STALE");
             job.LatencyMs = elapsed.ElapsedMilliseconds;
+            job.ModelId = response?.Model ?? provider.ModelId;
             job.InputTokens = response?.InputTokens;
             job.OutputTokens = response?.OutputTokens;
             job.ExpiresAt = clock.GetUtcNow() + Lifetime;
@@ -268,7 +269,8 @@ internal sealed class AiWorkflows(PortalDbContext db, AiContext contexts, AiGene
 
     private AnalysisView View(AiAnalysis? row, AiCase data, string status, bool includeOutput = false,
         string? code = null, bool includeStoredRules = true) =>
-        new(status, row?.Id, provider.ProviderName, provider.ModelId, AiContext.PromptVersion, row?.PlaybookVersion, row?.ExpiresAt,
+        new(status, row?.Id, row?.ModelId == GeminiClient.Model ? "Gemini" : provider.ProviderName,
+            row?.ModelId ?? provider.ModelId, AiContext.PromptVersion, row?.PlaybookVersion, row?.ExpiresAt,
             row?.TicketVersion, includeOutput && row is not null ? DisplayOutput(row, data) : null, data.Actions,
             code is not null ? [code] : includeStoredRules ? row?.RuleCodes ?? [] : []);
 

@@ -61,8 +61,8 @@ internal sealed class AssistantEvaluation(AiGeneration generation, ILlmClient pr
             {
                 type = "case",
                 id = item.Id,
-                provider = provider.ProviderName,
-                model = provider.ModelId,
+                provider = response?.Provider ?? provider.ProviderName,
+                model = response?.Model ?? provider.ModelId,
                 route,
                 promptVersion = AiContext.PromptVersion,
                 status = output is null ? "UNAVAILABLE" : rules.Length > 0 ? "PARTIAL" : "READY",
@@ -84,17 +84,12 @@ internal sealed class AssistantEvaluation(AiGeneration generation, ILlmClient pr
                 outputTokens = response?.OutputTokens,
                 validated = output,
             });
-            if (rules.Any(rule => rule is "OPENROUTER_QUOTA" or "OPENROUTER_KEY_MISSING" or "OPENROUTER_AUTH" or
-                "OPENROUTER_ROUTE_UNVERIFIED" or "OPENROUTER_ROUTE_INVALID" or "OPENROUTER_NO_ELIGIBLE_ENDPOINT" or
-                "OPENROUTER_PRICING_MISMATCH" or "GROQ_QUOTA" or "GROQ_KEY_MISSING" or "GROQ_AUTH" or "GROQ_DATA_CONTROLS" or
-                "GROQ_REQUEST_REJECTED" or "REDACTOR_UNAVAILABLE" or "REDACTION_CANARY"))
+            if (output is null && rules.Any(rule => rule is "GROQ_QUOTA" or "GROQ_KEY_MISSING" or "GROQ_AUTH" or
+                "GROQ_DATA_CONTROLS" or "GROQ_REQUEST_REJECTED" or "GEMINI_QUOTA" or "GEMINI_KEY_MISSING" or
+                "GEMINI_AUTH" or "GEMINI_FREE_PROJECT_REQUIRED" or "GEMINI_REQUEST_REJECTED" or
+                "REDACTOR_UNAVAILABLE" or "REDACTION_CANARY"))
             {
                 return 2;
-            }
-            var gap = TimeSpan.FromSeconds(3.25) - watch.Elapsed;
-            if (provider is OpenRouterClient && gap > TimeSpan.Zero && item != selected[^1])
-            {
-                await Task.Delay(gap, cancellation);
             }
         }
         return 0;

@@ -11,14 +11,16 @@ for (const path of paths) {
   for (const line of source.replace(/^\uFEFF/, '').split(/\r?\n/)) {
     if (!line.trim()) continue
     const row = JSON.parse(line)
-    if (['Banking.Api.Modules.AiAssistant.OpenRouterClient', 'Banking.Api.Modules.AiAssistant.GroqClient'].includes(row.SourceContext) &&
+    if (row.SourceContext?.startsWith('Banking.Api.Modules.AiAssistant.') &&
         typeof row['@t'] === 'string') continue
     if (row.type === 'run') {
       run = row
       continue
     }
-    assert.ok(run && row.type === 'case' && row.model === run.model && row.promptVersion === run.promptVersion, 'Mismatched evaluation record')
-    const name = [run.provider, run.model, run.route ?? 'local', run.promptVersion].join(' · ')
+    const validProvider = row.provider === run?.provider && row.model === run?.model ||
+      run?.provider === 'Groq' && row.provider === 'Gemini' && row.model === 'gemini-3.1-flash-lite'
+    assert.ok(run && row.type === 'case' && validProvider && row.promptVersion === run.promptVersion, 'Mismatched evaluation record')
+    const name = [row.provider, row.model, row.route ?? 'direct', row.promptVersion].join(' · ')
     const group = groups.get(name) ?? { cases: new Map(), expected: run.totalCases }
     group.cases.set(row.id, row)
     groups.set(name, group)

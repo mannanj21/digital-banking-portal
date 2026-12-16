@@ -108,12 +108,19 @@ services:
       ClamAv__Host: clamav
       Assistant__PresidioEndpoint: http://presidio:3000/analyze
       Assistant__Provider: ${BANKING_ASSISTANT_PROVIDER:-Mock}
-      OpenRouter__ApiKey: ${OPENROUTER_API_KEY:-}
-      OpenRouter__ModelId: ${OPENROUTER_MODEL_ID:-}
-      OpenRouter__Provider: ${OPENROUTER_PROVIDER:-}
-      OpenRouter__DailyRequests: ${OPENROUTER_DAILY_REQUESTS:-50}
       Groq__ApiKey: ${GROQ_API_KEY:-}
       Groq__ZeroDataRetention: ${GROQ_ZERO_DATA_RETENTION:-false}
+      Groq__RequestsPerMinute: ${GROQ_REQUESTS_PER_MINUTE:-8}
+      Groq__RequestsPerDay: ${GROQ_REQUESTS_PER_DAY:-80}
+      Groq__TokensPerMinute: ${GROQ_TOKENS_PER_MINUTE:-7200}
+      Groq__TokensPerDay: ${GROQ_TOKENS_PER_DAY:-160000}
+      Gemini__Enabled: ${GEMINI_ENABLED:-false}
+      Gemini__ApiKey: ${GEMINI_API_KEY:-}
+      Gemini__FreeProject: ${GEMINI_FREE_PROJECT:-false}
+      Gemini__RequestsPerMinute: ${GEMINI_REQUESTS_PER_MINUTE:-4}
+      Gemini__RequestsPerDay: ${GEMINI_REQUESTS_PER_DAY:-15}
+      Gemini__TokensPerMinute: ${GEMINI_TOKENS_PER_MINUTE:-18000}
+      Gemini__TokensPerDay: ${GEMINI_TOKENS_PER_DAY:-90000}
     volumes:
       - portal-keys:/portal-keys
     depends_on:

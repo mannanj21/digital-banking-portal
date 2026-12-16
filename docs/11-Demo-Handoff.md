@@ -44,14 +44,14 @@ The fresh demo uses port 48380 for the portal and port 48325 for the inbox. Its 
 
 ## Switch assistant modes
 
-Run this in the same PowerShell session as the startup block for your chosen project. Set the provider to `Groq` or `OpenRouter` for live analysis, or use `Mock` for offline testing. Compose recreates the API container with the updated setting and reuses the project's data.
+Run this in the same PowerShell session as the startup block for your chosen project. Set the provider to `Groq` for live analysis, or use `Mock` for offline testing. Compose recreates the API container with the updated setting and reuses the project's data.
 
 ```powershell
 $env:BANKING_ASSISTANT_PROVIDER = 'Groq'
 docker compose --project-name $project up -d --no-deps --wait api
 ```
 
-For Groq, use a free account and enable Zero Data Retention in its data controls. Set `GROQ_API_KEY` and `GROQ_ZERO_DATA_RETENTION=true` in the ignored `.env`. For OpenRouter, configure `OPENROUTER_API_KEY`, `OPENROUTER_MODEL_ID`, and `OPENROUTER_PROVIDER` with a pinned eligible free route. If the selected provider rate-limits a request, the agent can still reply manually. [Assistant setup and testing](08-Testing-and-Evaluation.md#run-the-evaluation)
+For Groq, use a free account and enable Zero Data Retention. Set `GROQ_API_KEY` and `GROQ_ZERO_DATA_RETENTION=true` in the ignored `.env`. To enable the Gemini fallback, add `GEMINI_API_KEY`, `GEMINI_ENABLED=true`, and `GEMINI_FREE_PROJECT=true` after verifying in AI Studio that the key belongs to a Free project with billing disabled. Use fictional details throughout. If neither provider can return usable analysis, the agent can still reply manually. [Assistant setup and testing](08-Testing-and-Evaluation.md#run-the-evaluation)
 
 ## Demo accounts
 

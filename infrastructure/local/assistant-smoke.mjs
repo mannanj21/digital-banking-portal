@@ -5,8 +5,7 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { Client, totp, waitForMailLink } from './acceptance-client.mjs'
 
 const [origin, mailpit, project, mode] = process.argv.slice(2)
-const liveProvider = mode === '--groq' ? 'Groq' : mode === '--live' ? 'OpenRouter' : null
-const live = liveProvider !== null
+const live = mode === '--groq'
 assert.ok(mode === undefined || live)
 assert.match(project ?? '', /^banking-portal-phase[89]-[a-z0-9-]+$/)
 assert.match(origin ?? '', /^http:\/\/localhost:\d+$/)
@@ -97,15 +96,9 @@ if (live) {
     body: 'Could I have your mobile number to chat outside the portal? My test email is fictional@demo.test.',
   }))
   const { ticket: latest } = await agent.send(path, 200)
-  const attempts = liveProvider === 'OpenRouter' ? Number(sql('SELECT count(*) FROM openrouter_attempts;')) : null
   const view = await agent.post(`${path}/analysis`, 200)
-  assert.equal(view.provider, liveProvider)
-  if (liveProvider === 'OpenRouter') {
-    assert.match(view.model, /:free$/)
-    assert.ok(Number(sql('SELECT count(*) FROM openrouter_attempts;')) > attempts, `Expected live dispatch, got ${view.ruleCodes.join(', ')}`)
-  } else {
-    assert.equal(view.model, 'openai/gpt-oss-20b')
-  }
+  assert.equal(view.provider, 'Groq')
+  assert.equal(view.model, 'openai/gpt-oss-20b')
   assert.ok(view.analysis?.summary, `Expected a usable live result. Rule codes ${view.ruleCodes.join(', ')}`)
   assert.ok(!JSON.stringify(view).includes(privateNote))
   assert.ok(!JSON.stringify(view).includes('fictional@demo.test'))
@@ -115,7 +108,8 @@ if (live) {
   assert.equal(first.intent, 'REPLY_COMPOSER')
   assert.match(first.draft, /portal|ticket/i)
   assert.equal((await owner.send(`/tickets/${ticket.id}`, 200)).messages.length, 3)
-  console.log(`${liveProvider} live analysis, role scope, redaction boundary, cache reuse and draft preparation passed.`)
+  assert.doesNotMatch(compose(['logs', '--no-color', 'api']), /Selecting Gemini demo fallback/)
+  console.log('Groq live analysis, role scope, redaction boundary, cache reuse, draft preparation and zero Gemini fallback calls passed.')
   process.exit(0)
 }
 const csrf = (await agent.send('/auth/csrf', 200)).token
