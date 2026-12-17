@@ -6,6 +6,8 @@ A full-stack ASP.NET Core and React assessment project. A customer can apply for
 
 This 2-minute, 22-second recording follows a personal loan application on the AWS demo. Operations verifies two documents and requests replacements for two others. A customer disputes a rejection, and a support agent uses live AI to review the summary, negative sentiment, suggested reply, and next steps. The agent edits and sends the reply, the customer resubmits the documents, and Operations approves the application before support closes the ticket.
 
+https://github.com/user-attachments/assets/cb72cbc4-b70a-4b6e-8b47-4f1b259e477a
+
 ## Assessment coverage
 
 | What the assessment asks for | Where to see it |
