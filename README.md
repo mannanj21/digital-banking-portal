@@ -2,6 +2,8 @@
 
 A full-stack ASP.NET Core and React assessment project. A customer can apply for a product, submit KYC documents, and track the review. Staff review applications and respond to support tickets with help from an AI assistant.
 
+![Banking portal homepage with the customer guide and product entry points](docs/screenshots/portal-home.png)
+
 ## Watch the live walkthrough
 
 This 2-minute, 22-second recording follows a personal loan application on the AWS demo. Operations verifies two documents and requests replacements for two others. A customer disputes a rejection, and a support agent uses live AI to review the summary, negative sentiment, suggested reply, and next steps. The agent edits and sends the reply, the customer resubmits the documents, and Operations approves the application before support closes the ticket.
