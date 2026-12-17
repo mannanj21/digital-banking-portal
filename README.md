@@ -2,9 +2,11 @@
 
 A full-stack ASP.NET Core and React assessment project. A customer can apply for a product, submit KYC documents, and track the review. Staff review applications and respond to support tickets with help from an AI assistant.
 
-Use fictional data and the supplied practice documents. The AWS demo is restricted to invited evaluators. You can run the complete guided walkthrough from this repository without a cloud account or an AI API key.
+## Watch the live walkthrough
 
-![Banking portal homepage with the customer guide and product entry points](docs/screenshots/portal-home.png)
+This 2-minute, 22-second recording follows a personal loan application on the AWS demo. Operations verifies two documents and requests replacements for two others. A customer disputes a rejection, and a support agent uses live AI to review the summary, negative sentiment, suggested reply, and next steps. The agent edits and sends the reply, the customer resubmits the documents, and Operations approves the application before support closes the ticket.
+
+https://github.com/user-attachments/assets/cb72cbc4-b70a-4b6e-8b47-4f1b259e477a
 
 ## Assessment coverage
 
@@ -18,7 +20,9 @@ Use fictional data and the supplied practice documents. The AWS demo is restrict
 | **AI ticket summarization and sentiment** | Claim a ticket as the support agent and select **Assistant → Analyze ticket**. **Case brief** shows the summary, sentiment, and context for the next step. |
 | **Suggested replies and next-best actions** | **Replies** opens an editable draft. **Actions** shows suggestions allowed for the current case. The agent reviews replies and confirms any workflow changes. |
 
-## Try the demo
+## Run the demo locally
+
+Use fictional data and the supplied practice documents. The AWS portal is restricted to invited evaluators. The local demo runs without a cloud account or an AI API key.
 
 Install Docker with Compose v2 and the Node.js version in [`.node-version`](.node-version). With Docker running, run this command from the repository root.
 
